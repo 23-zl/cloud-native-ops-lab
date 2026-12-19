@@ -1,0 +1,74 @@
+version: "3.8"
+
+# 博客栈：Nginx + WordPress(php-fpm) + MariaDB + mysqld_exporter
+services:
+  mariadb:
+    image: mariadb:10.11
+    container_name: blog-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?请在 .env 设置 DB_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${DB_NAME:-wordpress}
+      MARIADB_USER: ${DB_USER:-wpuser}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?请在 .env 设置 DB_PASSWORD}
+    volumes:
+      - ./data/mariadb:/var/lib/mariadb
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - blog-net
+
+  wordpress:
+    image: wordpress:php8.2-fpm
+    container_name: blog-wordpress
+    restart: unless-stopped
+    environment:
+      WORDPRESS_DB_HOST: mariadb:3306
+      WORDPRESS_DB_NAME: ${DB_NAME:-wordpress}
+      WORDPRESS_DB_USER: ${DB_USER:-wpuser}
+      WORDPRESS_DB_PASSWORD: ${DB_PASSWORD:?请在 .env 设置 DB_PASSWORD}
+    volumes:
+      - ./data/wordpress:/var/www/html
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - blog-net
+
+  nginx:
+    image: nginx:alpine
+    container_name: blog-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./data/wordpress:/var/www/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - wordpress
+    networks:
+      - blog-net
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.16.0
+    container_name: blog-mysqld-exporter
+    restart: unless-stopped
+    # 0.16.0 用 .my.cnf 读连接串，不认 DATA_SOURCE_NAME 环境变量
+    command:
+      - "--config.my-cnf=/etc/mysqld-exporter.my.cnf"
+      - "--collect.info_schema.innodb_metrics"
+    volumes:
+      - ./my.cnf:/etc/mysqld-exporter.my.cnf:ro
+    networks:
+      - blog-net
+      # 同时接入监控网络，Prometheus 才能用服务名抓到
+      - net-monitor_net-monitor
+
+networks:
+  blog-net:
+    driver: bridge
+  net-monitor_net-monitor:
+    external: true
