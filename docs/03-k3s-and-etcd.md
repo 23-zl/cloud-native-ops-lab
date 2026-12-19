@@ -43,9 +43,9 @@ containers:
 
 这里有个细节：collector 的 MQTT client_id 用进程 PID 生成（`edge_collector_%d % os.getpid()`），而容器里 PID 都是 1，所以多副本会互相踢线。稳态下把 replicas 设成 1。
 
-## 二、从 SQLite 切到 embedded etcd
+## 二、从 SQLite 切到 内嵌 etcd
 
-k3s 默认用 SQLite 存集群状态。在 2核4G 这台机器上，SQLite 查询积压导致 API Server 反复卡死（排查过程见 troubleshooting）。最后决定切到 embedded etcd。
+k3s 默认用 SQLite 存集群状态。在 2核4G 这台机器上，SQLite 查询积压导致 API Server 反复卡死（排查过程见 troubleshooting）。最后决定切到 内嵌 etcd。
 
 先备份 systemd 服务文件，再加 `--cluster-init` 参数：
 

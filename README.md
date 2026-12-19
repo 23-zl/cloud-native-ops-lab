@@ -2,7 +2,7 @@
 
 2026 年 12 月，我在阿里云按量付费开了一台 2核4G 的 ECS，用两周业余时间从零搭了这套环境。
 
-起因很直接：我在找运维 / DevOps 方向的实习，但手上只有一个嵌入式的电机监测项目，简历上"Docker、K8s、监控"这些词一个都落不了地。与其背八股，不如自己把这套东西真跑一遍。哪些跑通了、哪些是坑、哪些是被资源逼出来的取舍，我都记了下来。
+起因很直接：我在找运维 / DevOps 方向的实习，简历上"Docker、K8s、监控"这些词一个都落不了地。与其背八股，不如自己把这套东西真跑一遍。哪些跑通了、哪些是坑、哪些是被资源逼出来的取舍，我都记了下来。
 
 先说清楚：**这是学习项目，不是生产方案**。仓库里所有 IP、实例 ID、密码都换成了占位符（形如 `<ECS_IP>`），部署时按自己的环境替换。
 
@@ -44,7 +44,7 @@
 |---|---|
 | 容器 | Docker、Dockerfile、Docker Compose v1.29.2 |
 | 编排 | k3s v1.37.2（轻量 K8s）、Deployment、Service、NodePort |
-| 存储 | embedded etcd、MariaDB 10.11、卷持久化 |
+| 存储 | 内嵌 etcd、MariaDB 10.11、卷持久化 |
 | 监控 | Prometheus v3.5.0、Grafana、Node Exporter、mysqld_exporter |
 | Web | Nginx alpine、WordPress php8.2-fpm |
 | 系统 | Ubuntu 22.04、systemd、Shell、SSH/SCP、swap |
@@ -64,7 +64,7 @@
 
 - 先按标准方案 Helm 装 kube-prometheus-stack，结果 Grafana 内存溢出、k3s API 卡死，折腾很久；
 - 换成 Docker Compose 跑 Prometheus + Grafana + Node Exporter，负载从 20+ 掉到 0.3，世界清净；
-- 给 k3s 配 embedded etcd，做了一次快照备份 → 故意删数据 → 从快照恢复的演练，验证恢复后连 UID 和时间戳都没变；
+- 给 k3s 配 内嵌 etcd，做了一次快照备份 → 故意删数据 → 从快照恢复的演练，验证恢复后连 UID 和时间戳都没变；
 - 用 LNMP 搭了个博客（Nginx + WordPress + MariaDB），再挂 mysqld_exporter 把数据库也接进 Grafana，形成主机、容器、数据库三层监控。
 
 每一步的命令和解释都在 `docs/` 下按阶段整理好了。
@@ -75,7 +75,7 @@
 
 不写成"问题1/2/3"那种清单了，挑四个印象最深的说说当时怎么回事。
 
-**k3s API 反复卡死。** 现象是所有 `kubectl get` 都 i/o timeout，机器负载 28（只有 2 核）。我按顺序查了负载、内存、I/O：`free -h` 显示内存只剩 126Mi，`vmstat` 看到 I/O 等待 87.9%，每秒读 100MB，`/proc/pressure/io` 压力 90%+，最后在 k3s 日志里发现一条 SQLite 查询卡了快两小时。根因是这台机器没配 swap，内存压力把页面缓存挤掉，所有容器反复从磁盘读。最后加了 2GB swap、压缩了 SQLite 库、切到 embedded etcd、又把监控栈搬出 K8s，四步 together 才稳住。
+**k3s API 反复卡死。** 现象是所有 `kubectl get` 都 i/o timeout，机器负载 28（只有 2 核）。我按顺序查了负载、内存、I/O：`free -h` 显示内存只剩 126Mi，`vmstat` 看到 I/O 等待 87.9%，每秒读 100MB，`/proc/pressure/io` 压力 90%+，最后在 k3s 日志里发现一条 SQLite 查询卡了快两小时。根因是这台机器没配 swap，内存压力把页面缓存挤掉，所有容器反复从磁盘读。最后加了 2GB swap、压缩了 SQLite 库、切到 内嵌 etcd、又把监控栈搬出 K8s，四步 together 才稳住。
 
 **Grafana 一直起不来。** 一开始卡在拉镜像——标签写错了，`13.3.2-distrolesss` 多了个 s，压根不存在这个 tag。改用 `13.3.2-slim` 手动 pull 再 tag 成需要的名字，导入 k3s。镜像好了又变成 Exit 137，是内存上限 256Mi 太小，进程还没监听 3000 就被 OOMKill，调到 512Mi 才好。
 
