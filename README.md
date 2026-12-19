@@ -6,6 +6,8 @@
 
 先说清楚：**这是学习项目，不是生产方案**。仓库里所有 IP、实例 ID、密码都换成了占位符（形如 `<ECS_IP>`），部署时按自己的环境替换。
 
+> 📖 **想从零完整复刻？** 直接看 [完整复刻使用说明书](docs/05-reproduce-guide.md)。它按模块拆解（地基 / 采集服务 / 编排 / 监控 / 博客 / 数据库监控 / 灾备），每个模块都是「目标→原理→逐步操作（命令逐行注释）→验证→排错」的独立闭环，还附了可直接运行的采集服务源码和验收清单。跟着它走一遍，就能把整套平台搭起来并真正理解每一层。
+
 ---
 
 ## 最后跑出来是什么样
@@ -128,10 +130,11 @@ curl http://<ECS_IP>:9090/-/ready    # Prometheus 就绪检查
 .
 ├── README.md                 # 你正在看的这个
 ├── docs/
+│   ├── 05-reproduce-guide.md # 完整复刻使用说明书（按模块，推荐入口）
 │   ├── 01-architecture.md    # 架构和技术选型的来龙去脉
 │   ├── 02-troubleshooting.md # 踩坑记录（按时间线）
 │   ├── 03-k3s-and-etcd.md    # k3s 编排与 etcd 灾备演练
-│   └── 04-deploy.md          # 从零复现的完整步骤
+│   └── 04-deploy.md          # 快速部署步骤（精简版）
 ├── configs/
 │   ├── monitor/              # 监控栈 compose + Prometheus + Grafana 面板
 │   └── blog/                 # 博客栈 compose + exporter 配置
